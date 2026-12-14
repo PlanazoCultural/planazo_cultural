@@ -1,17 +1,17 @@
 :root {
-  --primary: #0284c7;
-  --primary-dark: #0369a1;
-  --primary-deep: #0c4a6e;
+  --primary: #0044c2;
+  --primary-dark: #082340;
+  --primary-deep: #05172b;
   --accent: #f59e0b;
   --accent-hover: #d97706;
   --accent-soft: #fef3c7;
-  --bg: #f8fafc;
+  --bg: #f6f8fb;
   --surface: #ffffff;
-  --surface-subtle: #f1f5f9;
-  --text: #0f172a;
+  --surface-subtle: #eef3f8;
+  --text: #082340;
   --muted: #475569;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border: #dce4ee;
+  --border-strong: #c2d0e0;
   --success: #15803d;
   --success-bg: #dcfce7;
   --danger: #b91c1c;
@@ -19,8 +19,8 @@
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 22px;
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+  --shadow-sm: 0 2px 6px rgba(8, 35, 64, 0.06);
+  --shadow-md: 0 12px 26px -6px rgba(8, 35, 64, 0.12);
   --base-size: 16px;
 }
 
@@ -51,9 +51,9 @@ body {
 
 /* Cabecera */
 header {
-  background: linear-gradient(125deg, var(--primary-deep) 0%, var(--primary-dark) 55%, var(--primary) 100%);
+  background: linear-gradient(125deg, var(--primary-deep) 0%, var(--primary-dark) 52%, var(--primary) 100%);
   color: #fff;
-  padding: 1.4rem 1.5rem;
+  padding: 1.25rem 1.5rem;
   box-shadow: var(--shadow-md);
 }
 
@@ -67,16 +67,53 @@ header {
   gap: 1rem;
 }
 
-.brand h1 {
-  font-size: clamp(1.4rem, 2.5vw, 1.95rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.brand-link {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  text-decoration: none;
+  color: inherit;
 }
 
-.brand p {
-  font-size: 0.95rem;
-  color: rgba(255, 255, 255, 0.9);
-  margin-top: 0.2rem;
+.brand-logo-wrap {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: #f8fafc;
+  padding: 0.35rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(5, 23, 43, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.75);
+}
+
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.brand-text h1 {
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.brand-text p {
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.88);
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .brand-logo-wrap {
+    width: 54px;
+    height: 54px;
+    border-radius: 13px;
+  }
 }
 
 .header-actions {
