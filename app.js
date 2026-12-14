@@ -93,12 +93,16 @@ function populateTownSelect() {
 function renderCalendar() {
   const title = document.getElementById("calendarMonthTitle");
   const grid = document.getElementById("calendarGrid");
+  const showPast = document.getElementById("showPastEvents")?.checked || false;
+  const todayISO = getTodayISO();
+
   title.textContent = `${MONTH_NAMES[currentMonth]} ${currentYear}`;
 
   const firstDay = new Date(currentYear, currentMonth, 1).getDay();
   const startOffset = (firstDay === 0) ? 6 : firstDay - 1;
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-  const eventDates = new Set(events.map(ev => ev.date));
+  const visibleEvents = showPast ? events : events.filter(ev => ev.date >= todayISO);
+  const eventDates = new Set(visibleEvents.map(ev => ev.date));
 
   let html = "";
   for (let i = 0; i < startOffset; i++) {
@@ -152,8 +156,11 @@ function renderEvents() {
   const category = document.getElementById("filterCategory").value;
   const query = document.getElementById("searchInput").value.trim().toLowerCase();
   const onlyFree = document.getElementById("onlyFree").checked;
+  const showPast = document.getElementById("showPastEvents")?.checked || false;
+  const todayISO = getTodayISO();
 
   const filtered = events.filter(ev => {
+    const matchUpcoming = showPast || ev.date >= todayISO;
     const matchDate = !selectedDate || ev.date === selectedDate;
     const matchComarca = comarca === "Todas" || ev.comarca === comarca;
     const matchTown = town === "Todos" || ev.town === town;
@@ -165,7 +172,7 @@ function renderEvents() {
       ev.town.toLowerCase().includes(query) ||
       ev.desc.toLowerCase().includes(query);
 
-    return matchDate && matchComarca && matchTown && matchAge && matchCat && matchFree && matchQuery;
+    return matchUpcoming && matchDate && matchComarca && matchTown && matchAge && matchCat && matchFree && matchQuery;
   });
 
   filtered.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
@@ -302,6 +309,9 @@ function resetFilters() {
   document.getElementById("filterCategory").value = "Todas";
   document.getElementById("searchInput").value = "";
   document.getElementById("onlyFree").checked = false;
+  if (document.getElementById("showPastEvents")) {
+    document.getElementById("showPastEvents").checked = false;
+  }
   populateTownSelect();
   renderComarcasBar();
   renderCalendar();
@@ -347,6 +357,14 @@ function addEvent(e) {
   renderCalendar();
   renderEvents();
   showToast(`¡Evento publicado en ${newEv.town}!`);
+}
+
+function getTodayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 renderComarcasBar();
