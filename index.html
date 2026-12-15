@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planazo Cultural · Agenda Cultural de la Provincia de Málaga</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <a href="index.html" class="brand-link" aria-label="Planazo Cultural Málaga - Inicio">
+          <img src="logo-planazo.png" alt="Planazo Cultural Málaga" class="brand-logo-horizontal">
+          <span class="brand-tagline">Planes culturales con alma en Málaga y su provincia. Para todas las edades.p</span>
+        </a>
+      </div>
+      <div class="header-actions">
+        <button id="btnTextSize" class="btn-light" onclick="toggleTextSize()">Aa Letra Grande</button>
+        <button class="btn-accent" onclick="openModal()">+ Publicar evento</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Acceso rápido visual por Comarcas -->
+    <section class="comarcas-nav" aria-label="Explorar por comarcas" id="comarcasBar"></section>
+
+    <!-- Panel superior: Calendario mensual + Filtros -->
+    <section class="top-controls">
+      <div class="calendar-card" aria-label="Calendario de eventos">
+        <div class="calendar-header">
+          <button type="button" class="btn-nav" onclick="changeMonth(-1)" title="Mes anterior">◀</button>
+          <h2 id="calendarMonthTitle">Diciembre 2026</h2>
+          <button type="button" class="btn-nav" onclick="changeMonth(1)" title="Mes siguiente">▶</button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <div class="calendar-days" id="calendarGrid"></div>
+        <div class="calendar-footer">
+          <span><span class="legend-dot"></span> Días con eventos</span>
+          <button type="button" class="btn-link" onclick="clearDateFilter()">Ver todo el mes</button>
+        </div>
+      </div>
+
+      <div class="filters-box" aria-label="Filtros de búsqueda">
+        <div class="filter-group">
+          <label for="filterComarca">Comarca / Zona</label>
+          <select id="filterComarca" onchange="selectComarcaCard(this.value)">
+            <option value="Todas">Toda la provincia</option>
+            <option value="Málaga Capital">Málaga Capital</option>
+            <option value="Costa del Sol">Costa del Sol</option>
+            <option value="Axarquía">Axarquía</option>
+            <option value="Serranía de Ronda">Serranía de Ronda</option>
+            <option value="Valle del Guadalhorce">Valle del Guadalhorce</option>
+            <option value="Comarca de Antequera">Comarca de Antequera</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterTown">Municipio</label>
+          <select id="filterTown" onchange="renderEvents()">
+            <option value="Todos">Todos los municipios (38)</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterAge">Público / Edad</label>
+          <select id="filterAge" onchange="renderEvents()">
+            <option value="Todos">Todas las edades</option>
+            <option value="Infantil y Familiar">Infantil y Familiar</option>
+            <option value="Juvenil">Juvenil</option>
+            <option value="Mayores +65">Mayores +65</option>
+            <option value="Todos los públicos">Todos los públicos</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="filterCategory">Temática</label>
+          <select id="filterCategory" onchange="renderEvents()">
+            <option value="Todas">Todas las temáticas</option>
+            <option value="Música y Flamenco">Música y Flamenco</option>
+            <option value="Teatro y Cuentacuentos">Teatro y Cuentacuentos</option>
+            <option value="Exposiciones y Museos">Exposiciones y Museos</option>
+            <option value="Talleres y Cultura">Talleres y Cultura</option>
+            <option value="Fiestas y Tradiciones">Fiestas y Tradiciones</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="searchInput">Buscar actividad o lugar</label>
+          <input type="text" id="searchInput" placeholder="Ej. zambomba, museo, campamento..." oninput="renderEvents()">
+        </div>
+
+        <div class="filter-group">
+          <label for="onlyFree">Coste de entrada</label>
+          <label class="checkbox-wrap">
+            <input type="checkbox" id="onlyFree" onchange="renderEvents()">
+            Solo actividades gratuitas
+          </label>
+        </div>
+
+        <div class="filter-group">
+          <label for="showPastEvents">Historial de fechas</label>
+          <label class="checkbox-wrap">
+            <input type="checkbox" id="showPastEvents" onchange="renderCalendar(); renderEvents();">Mostrar eventos pasados</label>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Zona principal: Cartelera + Mi Planazo -->
+    <div class="main-grid">
+      <section class="cards-section">
+        <div class="results-header">
+          <h2 id="resultsTitle">Eventos disponibles</h2>
+          <button class="btn-secondary" onclick="resetFilters()">Limpiar todos los filtros</button>
+        </div>
+        <div id="officialSourcesBar" class="sources-bar" aria-label="Fuentes oficiales municipales"></div>
+        <div class="cards-grid" id="eventsGrid"></div>
+      </section>
+
+      <aside class="sidebar">
+        <h2>
+          <span>🗓️ Mi Planazo</span>
+          <span id="planCount" class="badge badge-cat">0 planes</span>
+        </h2>
+        <p class="sidebar-sub">Guarda tus actividades favoritas</p>
+        <div class="plan-stats">
+          <div><strong>Planes:</strong> <span id="statTotal">0</span></div>
+          <div><strong>Presupuesto:</strong> <span id="statCost">0,00 €</span></div>
+        </div>
+        <ul class="plan-list" id="planList"></ul>
+        <div class="no-print sidebar-actions">
+          <button class="btn-accent" style="flex:1;" onclick="window.print()">🖨️ Imprimir agenda</button>
+          <button class="btn-remove" onclick="clearPlan()">Vaciar</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Modal Nuevo Evento -->
+  <div class="modal-backdrop" id="eventModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Publicar nuevo plan cultural</h2>
+        <button type="button" onclick="closeModal()" class="btn-close">✕</button>
+      </div>
+      <form id="eventForm" class="form-grid" onsubmit="addEvent(event)">
+        <div class="form-full">
+          <label for="newTitle">Título de la actividad *</label>
+          <input type="text" id="newTitle" required placeholder="Ej. Noche de Verdiales en la plaza">
+        </div>
+        <div>
+          <label for="newTown">Pueblo / Municipio *</label>
+          <input type="text" id="newTown" required placeholder="Ej. Comares">
+        </div>
+        <div>
+          <label for="newComarca">Comarca *</label>
+          <select id="newComarca" required>
+            <option value="Málaga Capital">Málaga Capital</option>
+            <option value="Costa del Sol">Costa del Sol</option>
+            <option value="Axarquía">Axarquía</option>
+            <option value="Serranía de Ronda">Serranía de Ronda</option>
+            <option value="Valle del Guadalhorce">Valle del Guadalhorce</option>
+            <option value="Comarca de Antequera">Comarca de Antequera</option>
+          </select>
+        </div>
+        <div>
+          <label for="newDate">Fecha del evento *</label>
+          <input type="date" id="newDate" required>
+        </div>
+        <div>
+          <label for="newTime">Hora *</label>
+          <input type="time" id="newTime" value="18:30" required>
+        </div>
+        <div>
+          <label for="newAge">Público / Edad *</label>
+          <select id="newAge" required>
+            <option value="Todos los públicos">Todos los públicos</option>
+            <option value="Infantil y Familiar">Infantil y Familiar</option>
+            <option value="Juvenil">Juvenil</option>
+            <option value="Mayores +65">Mayores +65</option>
+          </select>
+        </div>
+        <div>
+          <label for="newCategory">Temática *</label>
+          <select id="newCategory" required>
+            <option value="Música y Flamenco">Música y Flamenco</option>
+            <option value="Teatro y Cuentacuentos">Teatro y Cuentacuentos</option>
+            <option value="Exposiciones y Museos">Exposiciones y Museos</option>
+            <option value="Talleres y Cultura">Talleres y Cultura</option>
+            <option value="Fiestas y Tradiciones">Fiestas y Tradiciones</option>
+          </select>
+        </div>
+        <div class="form-full">
+          <label for="newPrice">Precio (€) — pon 0 si es gratuito *</label>
+          <input type="number" id="newPrice" min="0" step="0.5" value="0" required>
+        </div>
+        <div class="form-full">
+          <label for="newDesc">Lugar y breve descripción *</label>
+          <textarea id="newDesc" rows="2" required placeholder="Ej. Plaza del Balcón de la Axarquía. Entrada libre hasta completar aforo."></textarea>
+        </div>
+        <div class="form-full modal-footer">
+          <button type="button" onclick="closeModal()" class="btn-secondary">Cancelar</button>
+          <button type="submit" class="btn-accent">Guardar y publicar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Carga modular de datos por comarca -->
+  <script src="data-capital.js"></script>
+  <script src="data-costa.js"></script>
+  <script src="data-axarquia.js"></script>
+  <script src="data-guadalhorce.js"></script>
+  <script src="data-ronda.js"></script>
+  <script src="data-antequera.js"></script>
+
+  <!-- Unificador de datos y lógica principal -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
