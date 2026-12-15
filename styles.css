@@ -740,6 +740,53 @@ textarea:focus {
   color: var(--muted);
 }
 
+.site-footer {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  margin-top: 2.5rem;
+  padding: 1.35rem 1.25rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.footer-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.footer-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--text);
+}
+
+.footer-brand span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.footer-note {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.footer-top-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-top-link:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 1080px) {
   .top-controls,
   .main-grid {
@@ -792,6 +839,7 @@ textarea:focus {
   .comarcas-nav,
   .top-controls,
   .cards-section,
+  .site-footer,
   .no-print {
     display: none !important;
   }
@@ -806,3 +854,4 @@ textarea:focus {
     position: static;
   }
 }
+
