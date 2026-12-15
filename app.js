@@ -4,6 +4,8 @@ let savedIds = JSON.parse(localStorage.getItem("planazo_saved_v6")) || [1, 35, 9
 let currentYear = 2026;
 let currentMonth = 11; // 0 = Enero, 11 = Diciembre
 let selectedDate = null;
+let currentFilteredEvents = [];
+let isReading = false;
 
 const MONTH_NAMES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -41,8 +43,92 @@ function toggleTextSize() {
   const isLarge = document.documentElement.classList.toggle("large-text");
   const btn = document.getElementById("btnTextSize");
   btn.classList.toggle("active", isLarge);
+  btn.setAttribute("aria-pressed", String(isLarge));
   btn.textContent = isLarge ? "Aa Letra Normal" : "Aa Letra Grande";
   showToast(isLarge ? "Tamaño de letra ampliado activado" : "Tamaño de letra estándar");
+}
+
+// --- ACCESIBILIDAD: LECTURA EN VOZ ALTA (WEB SPEECH API) ---
+function resetVoiceButton() {
+  isReading = false;
+  const btn = document.getElementById("readPageBtn");
+  if (btn) {
+    btn.classList.remove("active");
+    btn.textContent = "🔊 Escuchar cartelera";
+    btn.setAttribute("aria-pressed", "false");
+  }
+}
+
+function speakText(text) {
+  if (!("speechSynthesis" in window)) {
+    showToast("Tu navegador no soporta lectura en voz alta");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "es-ES";
+  utterance.rate = 0.95; // Ritmo pausado para mayor claridad
+  utterance.onend = resetVoiceButton;
+  utterance.onerror = resetVoiceButton;
+  window.speechSynthesis.speak(utterance);
+}
+
+function toggleVoiceReading() {
+  if (!("speechSynthesis" in window)) {
+    showToast("Tu navegador no soporta lectura en voz alta");
+    return;
+  }
+
+  if (isReading || window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    resetVoiceButton();
+    showToast("Lectura detenida");
+    return;
+  }
+
+  if (currentFilteredEvents.length === 0) {
+    speakText("No hay actividades culturales disponibles con los filtros actuales.");
+    return;
+  }
+
+  isReading = true;
+  const btn = document.getElementById("readPageBtn");
+  if (btn) {
+    btn.classList.add("active");
+    btn.textContent = "⏹ Detener voz";
+    btn.setAttribute("aria-pressed", "true");
+  }
+
+  const sample = currentFilteredEvents.slice(0, 10);
+  let script = `Mostrando ${currentFilteredEvents.length} ${currentFilteredEvents.length === 1 ? "plan disponible" : "planes disponibles"}. `;
+  if (currentFilteredEvents.length > 10) {
+    script += "Te leo los 10 primeros: ";
+  }
+
+  sample.forEach((ev, index) => {
+    const priceText = ev.price === 0 ? "Entrada gratuita" : `Precio ${ev.price.toFixed(2).replace(".", ",")} euros`;
+    script += `Plan ${index + 1}: ${ev.title}, en ${ev.town}, el ${formatDateES(ev.date)} a las ${ev.time}. ${priceText}. `;
+  });
+
+  speakText(script);
+}
+
+function readSingleEvent(id) {
+  const ev = events.find(item => item.id === id);
+  if (!ev) return;
+
+  const btn = document.getElementById("readPageBtn");
+  isReading = true;
+  if (btn) {
+    btn.classList.add("active");
+    btn.textContent = "⏹ Detener voz";
+    btn.setAttribute("aria-pressed", "true");
+  }
+
+  const priceText = ev.price === 0 ? "Entrada gratuita" : `Precio ${ev.price.toFixed(2).replace(".", ",")} euros`;
+  const script = `${ev.title}. En ${ev.town}, ${ev.comarca}. Fecha: ${formatDateES(ev.date)} a las ${ev.time}. Público: ${ev.age}. ${priceText}. ${ev.desc}`;
+  speakText(script);
 }
 
 function renderComarcasBar() {
@@ -53,10 +139,10 @@ function renderComarcasBar() {
     const count = c.key === "Todas"
       ? events.length
       : events.filter(ev => ev.comarca === c.key).length;
-    const isActive = currentComarca === c.key ? "active" : "";
+    const isActive = currentComarca === c.key;
 
     return `
-      <button type="button" class="comarca-pill ${isActive}" onclick="selectComarcaCard('${c.key}')">
+      <button type="button" class="comarca-pill ${isActive ? "active" : ""}" aria-pressed="${isActive}" onclick="selectComarcaCard('${c.key}')">
         <span class="comarca-pill-title">${c.label}</span>
         <span class="comarca-pill-count">${count} actividades</span>
       </button>
@@ -106,18 +192,21 @@ function renderCalendar() {
 
   let html = "";
   for (let i = 0; i < startOffset; i++) {
-    html += `<div class="cal-day empty"></div>`;
+    html += `<div class="cal-day empty" aria-hidden="true"></div>`;
   }
 
   for (let day = 1; day <= daysInMonth; day++) {
     const mm = String(currentMonth + 1).padStart(2, "0");
     const dd = String(day).padStart(2, "0");
     const iso = `${currentYear}-${mm}-${dd}`;
-    const hasEv = eventDates.has(iso) ? "has-events" : "";
-    const isSelected = selectedDate === iso ? "selected" : "";
+    const hasEventsBool = eventDates.has(iso);
+    const hasEv = hasEventsBool ? "has-events" : "";
+    const isSelectedBool = selectedDate === iso;
+    const isSelected = isSelectedBool ? "selected" : "";
+    const ariaLabel = `${day} de ${MONTH_NAMES[currentMonth]} de ${currentYear}${hasEventsBool ? ", con actividades" : ""}`;
 
     html += `
-      <button type="button" class="cal-day ${hasEv} ${isSelected}" onclick="selectDate('${iso}')">
+      <button type="button" class="cal-day ${hasEv} ${isSelected}" aria-label="${ariaLabel}" aria-pressed="${isSelectedBool}" onclick="selectDate('${iso}')">
         ${day}
       </button>
     `;
@@ -176,6 +265,7 @@ function renderEvents() {
   });
 
   filtered.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  currentFilteredEvents = filtered;
 
   const dateLabel = selectedDate ? ` · Fecha: ${formatDateES(selectedDate)}` : "";
   const townLabel = town !== "Todos" ? ` en ${town}` : (comarca !== "Todas" ? ` en ${comarca}` : "");
@@ -241,7 +331,10 @@ function renderEvents() {
           ` : ''}
         </div>
         <div class="card-footer">
-          <button class="btn-save ${isSaved ? 'saved' : ''}" onclick="toggleSave(${ev.id})">
+          <button type="button" class="btn-voice-card" aria-label="Escuchar detalles de ${ev.title}" title="Escuchar actividad" onclick="readSingleEvent(${ev.id})">
+            🔊
+          </button>
+          <button type="button" class="btn-save ${isSaved ? 'saved' : ''}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Quitar' : 'Añadir'} ${ev.title} de Mi Planazo" onclick="toggleSave(${ev.id})">
             ${isSaved ? '✓ En Mi Planazo' : '+ Añadir a Mi Planazo'}
           </button>
         </div>
@@ -288,7 +381,7 @@ function renderPlan() {
           ${formatDateES(ev.date)} (${ev.time}) · ${ev.town} · <strong>${ev.price === 0 ? 'Gratis' : ev.price + ' €'}</strong>
         </div>
       </div>
-      <button class="btn-remove no-print" title="Quitar" onclick="toggleSave(${ev.id})">✕</button>
+      <button type="button" class="btn-remove no-print" title="Quitar" aria-label="Quitar ${ev.title} de Mi Planazo" onclick="toggleSave(${ev.id})">✕</button>
     </li>
   `).join("");
 }
@@ -319,13 +412,20 @@ function resetFilters() {
 }
 
 function openModal() {
-  document.getElementById("newDate").value = selectedDate || "2026-12-12";
+  document.getElementById("newDate").value = selectedDate || getTodayISO();
   document.getElementById("eventModal").classList.add("open");
+  document.getElementById("newTitle").focus();
 }
 
 function closeModal() {
   document.getElementById("eventModal").classList.remove("open");
 }
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.getElementById("eventModal").classList.contains("open")) {
+    closeModal();
+  }
+});
 
 function addEvent(e) {
   e.preventDefault();

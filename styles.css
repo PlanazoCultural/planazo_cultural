@@ -123,16 +123,32 @@ button:active {
   transform: translateY(0);
 }
 
-.btn-light {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.28);
+/* Foco visible de alta accesibilidad para navegación por teclado (Tab) */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
-.btn-light:hover,
-.btn-light.active {
-  background: #ffffff;
+.btn-light {
+  background: var(--surface-subtle);
   color: var(--primary-dark);
+  border-color: var(--border-strong);
+}
+
+.btn-light:hover {
+  background: #dbeafe;
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn-light.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
 }
 
 .btn-accent {
@@ -345,7 +361,8 @@ button:active {
   align-content: center;
 }
 
-.filter-group label {
+.filter-group label,
+.filter-label {
   display: block;
   font-size: 0.74rem;
   font-weight: 700;
@@ -567,10 +584,28 @@ textarea:focus {
 .card-footer {
   border-top: 1px solid var(--border);
   padding-top: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.btn-voice-card {
+  flex: 0 0 auto;
+  background: var(--surface-subtle);
+  color: var(--primary-dark);
+  border-color: var(--border-strong);
+  padding: 0.62rem 0.8rem;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.btn-voice-card:hover {
+  background: #dbeafe;
+  border-color: var(--primary);
 }
 
 .btn-save {
-  width: 100%;
+  flex: 1 1 auto;
   background: var(--primary-dark);
   color: #ffffff;
 }

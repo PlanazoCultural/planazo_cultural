@@ -17,8 +17,9 @@
         </a>
       </div>
       <div class="header-actions">
-        <button id="btnTextSize" class="btn-light" onclick="toggleTextSize()">Aa Letra Grande</button>
-        <button class="btn-accent" onclick="openModal()">+ Publicar evento</button>
+        <button type="button" id="btnTextSize" class="btn-light" aria-pressed="false" onclick="toggleTextSize()">Aa Letra Grande</button>
+        <button type="button" id="readPageBtn" class="btn-light" aria-pressed="false" aria-label="Leer en voz alta los eventos visibles" onclick="toggleVoiceReading()">🔊 Escuchar cartelera</button>
+        <button type="button" class="btn-accent" onclick="openModal()">+ Publicar evento</button>
       </div>
     </div>
   </header>
@@ -31,9 +32,9 @@
     <section class="top-controls">
       <div class="calendar-card" aria-label="Calendario de eventos">
         <div class="calendar-header">
-          <button type="button" class="btn-nav" onclick="changeMonth(-1)" title="Mes anterior">◀</button>
-          <h2 id="calendarMonthTitle">Diciembre 2026</h2>
-          <button type="button" class="btn-nav" onclick="changeMonth(1)" title="Mes siguiente">▶</button>
+          <button type="button" class="btn-nav" onclick="changeMonth(-1)" title="Mes anterior" aria-label="Mes anterior">◀</button>
+          <h2 id="calendarMonthTitle" aria-live="polite">Diciembre 2026</h2>
+          <button type="button" class="btn-nav" onclick="changeMonth(1)" title="Mes siguiente" aria-label="Mes siguiente">▶</button>
         </div>
         <div class="calendar-weekdays">
           <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
@@ -95,17 +96,19 @@
         </div>
 
         <div class="filter-group">
-          <label for="onlyFree">Coste de entrada</label>
-          <label class="checkbox-wrap">
+          <span class="filter-label">Coste de entrada</span>
+          <label class="checkbox-wrap" for="onlyFree">
             <input type="checkbox" id="onlyFree" onchange="renderEvents()">
             Solo actividades gratuitas
           </label>
         </div>
 
         <div class="filter-group">
-          <label for="showPastEvents">Historial de fechas</label>
-          <label class="checkbox-wrap">
-            <input type="checkbox" id="showPastEvents" onchange="renderCalendar(); renderEvents();">Mostrar eventos pasados</label>
+          <span class="filter-label">Historial de fechas</span>
+          <label class="checkbox-wrap" for="showPastEvents">
+            <input type="checkbox" id="showPastEvents" onchange="renderCalendar(); renderEvents();">
+            Mostrar eventos pasados
+          </label>
         </div>
 
       </div>
@@ -113,16 +116,16 @@
 
     <!-- Zona principal: Cartelera + Mi Planazo -->
     <div class="main-grid">
-      <section class="cards-section">
+      <section class="cards-section" aria-label="Listado de actividades culturales">
         <div class="results-header">
-          <h2 id="resultsTitle">Eventos disponibles</h2>
-          <button class="btn-secondary" onclick="resetFilters()">Limpiar todos los filtros</button>
+          <h2 id="resultsTitle" aria-live="polite">Eventos disponibles</h2>
+          <button type="button" class="btn-secondary" onclick="resetFilters()">Limpiar todos los filtros</button>
         </div>
         <div id="officialSourcesBar" class="sources-bar" aria-label="Fuentes oficiales municipales"></div>
         <div class="cards-grid" id="eventsGrid"></div>
       </section>
 
-      <aside class="sidebar">
+      <aside class="sidebar" aria-label="Mi Planazo - Agenda personal" aria-live="polite">
         <h2>
           <span>🗓️ Mi Planazo</span>
           <span id="planCount" class="badge badge-cat">0 planes</span>
@@ -134,19 +137,19 @@
         </div>
         <ul class="plan-list" id="planList"></ul>
         <div class="no-print sidebar-actions">
-          <button class="btn-accent" style="flex:1;" onclick="window.print()">🖨️ Imprimir agenda</button>
-          <button class="btn-remove" onclick="clearPlan()">Vaciar</button>
+          <button type="button" class="btn-accent" style="flex:1;" onclick="window.print()">🖨️ Imprimir agenda</button>
+          <button type="button" class="btn-remove" onclick="clearPlan()">Vaciar</button>
         </div>
       </aside>
     </div>
   </main>
 
   <!-- Modal Nuevo Evento -->
-  <div class="modal-backdrop" id="eventModal">
+  <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-header">
-        <h2>Publicar nuevo plan cultural</h2>
-        <button type="button" onclick="closeModal()" class="btn-close">✕</button>
+        <h2 id="modalTitle">Publicar nuevo plan cultural</h2>
+        <button type="button" onclick="closeModal()" class="btn-close" aria-label="Cerrar ventana">✕</button>
       </div>
       <form id="eventForm" class="form-grid" onsubmit="addEvent(event)">
         <div class="form-full">
@@ -211,7 +214,7 @@
     </div>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- Carga modular de datos por comarca -->
   <script src="data-capital.js"></script>
