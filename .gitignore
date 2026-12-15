@@ -1,0 +1,36 @@
+# Archivos ocultos de sistemas operativos (macOS / Windows)
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Visual Studio Code (configuración local del usuario)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Variables de entorno y credenciales locales
+.env
+.env.local
+.env.*.local
+
+# Dependencias y compilaciones habituales (Web / Node / Python)
+node_modules/
+dist/
+build/
+.cache/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Registros y temporales
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
