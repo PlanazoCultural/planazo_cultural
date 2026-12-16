@@ -11,6 +11,15 @@ const TOWN_SOURCES = {
   "Diputación de Málaga": { label: "Culturama · Diputación de Málaga", url: "https://www.malaga.es/culturama/" }
 };
 
+const ADDITIONAL_TOWN_SOURCES = {
+  "Málaga Capital": [
+    { label: "La Térmica · Diputación de Málaga", url: "https://latermicamalaga.com/agenda/" },
+    { label: "Centre Pompidou Málaga", url: "https://centrepompidou-malaga.eu/agenda/" },
+    { label: "Museo Carmen Thyssen Málaga", url: "https://carmenthyssenmalaga.org/actividades" },
+    { label: "Museo de Málaga · Junta de Andalucía", url: "https://www.museosdeandalucia.es/web/museodemalaga/actualidad" }
+  ]
+};
+
 const DEFAULT_EVENTS = [];
 let autoEventId = 1;
 

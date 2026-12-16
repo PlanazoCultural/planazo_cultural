@@ -342,10 +342,13 @@ function renderEvents() {
   const dipu = TOWN_SOURCES["Diputación de Málaga"];
 
   const townLinksHtml = uniqueTowns
-    .filter(t => TOWN_SOURCES[t])
-    .map(t => `
-      <a href="${TOWN_SOURCES[t].url}" target="_blank" rel="noopener noreferrer" class="source-chip">
-        🏛️ ${TOWN_SOURCES[t].label} ↗
+    .flatMap(t => [
+      ...(TOWN_SOURCES[t] ? [TOWN_SOURCES[t]] : []),
+      ...(ADDITIONAL_TOWN_SOURCES[t] || [])
+    ])
+    .map(source => `
+      <a href="${source.url}" target="_blank" rel="noopener noreferrer" class="source-chip">
+        🏛️ ${source.label} ↗
       </a>
     `).join("");
 
