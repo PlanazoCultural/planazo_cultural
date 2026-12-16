@@ -42,7 +42,8 @@ const DATA_RONDA = {
     comarca: "Serranía de Ronda",
     oficial: { label: "Ayuntamiento de Yunquera", url: "https://www.yunquera.es/" },
     eventos: [
-      { title: "Campamento Juvenil de Astronomía y Senderismo Nocturno", date: "2027-01-02", time: "18:30", age: "Juvenil", category: "Talleres y Cultura", price: 0, desc: "Observatorio Astronómico y Torre Vigía (Ayuntamiento de Yunquera). Taller de observación de constelaciones de invierno." }
+      { title: "Campamento Juvenil de Astronomía y Senderismo Nocturno", date: "2027-01-02", time: "18:30", age: "Juvenil", category: "Talleres y Cultura", price: 0, desc: "Observatorio Astronómico y Torre Vigía (Ayuntamiento de Yunquera). Taller de observación de constelaciones de invierno." },
+      { title: "Navidad en Yunquera 2026-2027: programación completa", date: "2027-01-06", time: "18:00", age: "Todos los públicos", category: "Música y Flamenco", price: 0, desc: "Del 27 de noviembre de 2026 al 6 de enero de 2027 La Navidad en Yunquera 2026–2027 empieza el viernes 27 de noviembre a las 18:00 h con el encendido del alumbrado. El programa reúne 30 citas, entre mercados en el Mercado" }
     ]
   }
 };
