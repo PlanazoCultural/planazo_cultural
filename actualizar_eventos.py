@@ -6,11 +6,13 @@ import sys
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 from html import unescape
+from html.parser import HTMLParser
 from pathlib import Path
 
-# Configuración de ventana temporal
+# Configuración de ventana temporal móvil (relativa a la fecha de ejecución)
 DIAS_PASADOS_CONSERVAR = 7
 DIAS_FUTURO_VENTANA = 30
 ARCHIVO_CSV = Path("eventos_nuevos.csv")
@@ -22,6 +24,24 @@ COMARCAS_ARCHIVOS = {
     "Valle del Guadalhorce": ("data-guadalhorce.js", "DATA_GUADALHORCE"),
     "Serranía de Ronda": ("data-ronda.js", "DATA_RONDA"),
     "Comarca de Antequera": ("data-antequera.js", "DATA_ANTEQUERA"),
+}
+
+# Agendas culturales directas (sin fechas fijas; las variantes mensuales se calculan dinámicamente)
+AGENDAS_DIRECTAS = {
+    "Málaga Capital": [
+        "https://cultura.malaga.eu/es/agenda/index.html",
+        "https://cultura.malaga.eu/es/agenda/index.html?mas=true&pageNum=2&texto=",
+    ],
+    "Marbella": [
+        "https://turismo.marbella.es/agenda.html",
+        "https://www.marbella.es/agenda.html",
+    ],
+    "Fuengirola": [
+        "https://turismo.fuengirola.es/que-hacer/eventos/",
+    ],
+    "Benalmádena": [
+        "https://www.benalmadena.es/pags/agenda.php",
+    ],
 }
 
 MESES_ES = {
@@ -44,6 +64,20 @@ SSL_CTX.check_hostname = False
 SSL_CTX.verify_mode = ssl.CERT_NONE
 
 
+def obtener_ventana_ejecucion() -> tuple[date, date, date]:
+    """Devuelve (hoy, fecha_min, fecha_max) para los 30 días siguientes a la ejecución."""
+    hoy = date.today()
+    return hoy, hoy - timedelta(days=DIAS_PASADOS_CONSERVAR), hoy + timedelta(days=DIAS_FUTURO_VENTANA)
+
+
+def meses_en_ventana(hoy: date, fecha_max: date) -> list[tuple[int, int]]:
+    """Devuelve los pares (año, mes) cubiertos desde hoy hasta hoy + 30 días."""
+    meses = [(hoy.year, hoy.month)]
+    if (fecha_max.year, fecha_max.month) != (hoy.year, hoy.month):
+        meses.append((fecha_max.year, fecha_max.month))
+    return meses
+
+
 def limpiar_html(texto: str) -> str:
     sin_tags = re.sub(r"<[^>]+>", " ", unescape(texto or ""))
     limpio = re.sub(r"\s+", " ", sin_tags).strip()
@@ -51,12 +85,12 @@ def limpiar_html(texto: str) -> str:
     return limpio.strip()
 
 
-def descargar_url(url: str, timeout: int = 8) -> str:
+def descargar_url(url: str, timeout: int = 5) -> str:
     req = urllib.request.Request(
         url,
         headers={
             "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.8,*/*;q=0.7",
             "Accept-Language": "es-ES,es;q=0.9",
         },
     )
@@ -69,22 +103,31 @@ def extraer_fecha_iso(texto: str) -> tuple[str | None, str]:
     hora_m = re.search(r"\b([01]?\d|2[0-3]):([0-5]\d)\b", texto)
     hora = f"{int(hora_m.group(1)):02d}:{hora_m.group(2)}" if hora_m else "19:00"
 
-    fechas_encontradas = []
-    hoy = date.today()
+    hoy, min_ventana, max_ventana = obtener_ventana_ejecucion()
+    limite_inf = hoy - timedelta(days=30)
+    limite_sup = hoy + timedelta(days=365)
+    fechas_encontradas: list[date] = []
 
-    # 1. Formato ISO: 2026-12-20
-    for m in re.finditer(r"\b(20\d{2})-(\d{2})-(\d{2})\b", texto):
-        fechas_encontradas.append(f"{m.group(1)}-{m.group(2)}-{m.group(3)}")
-
-    # 2. Formato numérico español: 20/12/2026 o 20-12-2026
-    for m in re.finditer(r"\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b", texto):
-        d, mes, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    def registrar_fecha(y: int, mes: int, d: int) -> None:
         try:
-            fechas_encontradas.append(date(y, mes, d).isoformat())
+            f = date(y, mes, d)
+            if limite_inf <= f <= limite_sup:
+                fechas_encontradas.append(f)
         except ValueError:
             pass
 
-    # 3. Formato textual en español: "20 de diciembre" o "20 dic 2026"
+    # 1. Formato ISO: 2026-12-20
+    for m in re.finditer(r"\b(20\d{2})-(\d{2})-(\d{2})\b", texto):
+        registrar_fecha(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+    # 2. Formato numérico español con barra, guion o punto: 20/12/2026, 20-12-2026 o 18.12.2026
+    for m in re.finditer(r"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b", texto):
+        registrar_fecha(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+
+    # 3. Formato textual en español: "20 de diciembre" o "17 Ene 2027"
+    anios_explicitos = [int(a) for a in re.findall(r"\b(20\d{2})\b", texto)]
+    tiene_solo_anios_pasados = bool(anios_explicitos) and max(anios_explicitos) < hoy.year
+
     patron_meses = "|".join(MESES_ES.keys())
     for m in re.finditer(
         rf"\b(\d{{1,2}})\s+(?:de\s+)?({patron_meses})\.?(?:\s+(?:de\s+)?(20\d{{2}}))?\b",
@@ -95,23 +138,27 @@ def extraer_fecha_iso(texto: str) -> tuple[str | None, str]:
         mes = MESES_ES[m.group(2).lower()]
         if m.group(3):
             y = int(m.group(3))
+        elif tiene_solo_anios_pasados:
+            continue
         else:
             y = hoy.year + 1 if (hoy.month >= 11 and mes <= 2) else hoy.year
-        try:
-            fechas_encontradas.append(date(y, mes, d).isoformat())
-        except ValueError:
-            pass
+        registrar_fecha(y, mes, d)
 
     if not fechas_encontradas:
         return None, hora
 
-    return max(fechas_encontradas), hora
+    en_ventana = [f for f in fechas_encontradas if min_ventana <= f <= max_ventana]
+    if en_ventana:
+        return max(en_ventana).isoformat(), hora
+
+    futuras = [f for f in fechas_encontradas if f >= min_ventana]
+    elegida = min(futuras) if futuras else max(fechas_encontradas)
+    return elegida.isoformat(), hora
 
 
 def extraer_precio(texto: str) -> str:
     if re.search(r"\b(?:gratuit[oa]|entrada libre|gratis)\b", texto, re.IGNORECASE):
         return "0"
-    # Ignora importes con punto de miles (ej. 48.176,79 euros de inversiones/obras)
     m = re.search(r"(?<![.\d])(\d{1,3}(?:,\d{1,2})?)\s*(?:€|euros?)\b", texto, re.IGNORECASE)
     if m:
         valor = float(m.group(1).replace(",", "."))
@@ -123,6 +170,9 @@ def extraer_precio(texto: str) -> str:
 def es_plan_cultural(titulo: str, desc: str) -> bool:
     texto = f"{titulo} {desc}".lower()
     if len(titulo.strip()) < 8:
+        return False
+
+    if titulo.strip().lower() in ("noticias", "agenda", "eventos", "actualidad"):
         return False
 
     descartar = (
@@ -146,29 +196,39 @@ def es_plan_cultural(titulo: str, desc: str) -> bool:
         "saneamiento",
         "abastecimiento",
         "contratación",
+        "junta local de seguridad",
+        "artículos relacionados",
+        "ver la programación",
+        "#menu-item",
     )
     if any(p in texto for p in descartar):
         return False
 
     palabras_plan = (
         "concierto", "música", "flamenco", "recital", "banda", "coro", "pastoral", "zambomba", "villancico",
+        "orquesta", "ópera", "zarzuela", "gospel", "ballet",
         "teatro", "cuentacuentos", "títeres", "marionetas", "danza", "musical", "espectáculo",
-        "exposición", "museo", "cine", "taller", "cultura", "festival", "feria", "mercadillo",
-        "fiesta", "cabalgata", "romería", "verdiales", "navidad", "reyes", "belén", "campanadas",
-        "ruta", "senderismo", "naturaleza", "visita guiada", "carrera", "torneo", "gastronom",
+        "monólogo", "humor", "magia", "circo",
+        "exposición", "museo", "galería", "cine", "proyección", "taller", "cultura", "festival", "feria",
+        "mercadillo", "fiesta", "cabalgata", "romería", "verdiales", "navidad", "reyes", "belén",
+        "belén viviente", "cartero real", "campanadas",
+        "carnaval", "agrupaciones", "san antón", "conferencia", "certamen", "gala", "presentación", "ciclo",
+        "jornadas", "patrimonio", "ruta", "senderismo", "naturaleza", "visita guiada", "carrera", "torneo",
+        "gastronom", "lectura", "poesía", "literatura", "libro",
     )
     return any(k in texto for k in palabras_plan)
 
 
 def clasificar_categoria(texto: str) -> str:
+    """Devuelve exactamente una de las 5 categorías definidas en index.html."""
     t = texto.lower()
-    if any(k in t for k in ("concierto", "música", "flamenco", "recital", "banda", "coro", "pastoral", "zambomba", "villancico")):
+    if any(k in t for k in ("concierto", "música", "flamenco", "recital", "banda", "coro", "pastoral", "zambomba", "villancico", "orquesta", "ópera", "zarzuela", "gospel")):
         return "Música y Flamenco"
-    if any(k in t for k in ("teatro", "cuentacuentos", "títeres", "marionetas", "obra", "danza", "musical")):
+    if any(k in t for k in ("teatro", "cuentacuentos", "títeres", "marionetas", "obra", "danza", "musical", "ballet", "monólogo", "humor", "magia", "circo")):
         return "Teatro y Cuentacuentos"
-    if any(k in t for k in ("ruta", "senderismo", "naturaleza", "parque", "monte", "playa", "jardín")):
-        return "Naturaleza y Aire Libre"
-    if any(k in t for k in ("fiesta", "cabalgata", "feria", "romería", "verdiales", "navidad", "reyes", "belén", "campanadas")):
+    if any(k in t for k in ("exposición", "exposiciones", "museo", "galería", "muestra", "colección", "patrimonio")):
+        return "Exposiciones y Museos"
+    if any(k in t for k in ("fiesta", "cabalgata", "feria", "romería", "verdiales", "navidad", "reyes", "belén", "cartero real", "campanadas", "carnaval", "san antón")):
         return "Fiestas y Tradiciones"
     return "Talleres y Cultura"
 
@@ -214,6 +274,68 @@ def extraer_eventos_jsonld(html: str, comarca: str, municipio: str) -> list[dict
     return eventos
 
 
+def extraer_eventos_wp_api(base_url: str, comarca: str, municipio: str) -> list[dict]:
+    """Consulta la API REST de The Events Calendar usando dinámicamente la ventana de 30 días desde hoy."""
+    hoy, _, fecha_max = obtener_ventana_ejecucion()
+    query_ventana = urllib.parse.urlencode({
+        "start_date": f"{hoy.isoformat()} 00:00:00",
+        "end_date": f"{fecha_max.isoformat()} 23:59:59",
+        "per_page": 50,
+    })
+
+    parsed = urllib.parse.urlparse(base_url)
+    raiz = f"{parsed.scheme}://{parsed.netloc}"
+    api_url = urllib.parse.urljoin(raiz, f"/wp-json/tribe/events/v1/events?{query_ventana}")
+
+    eventos = []
+    vistos = set()
+    try:
+        raw = descargar_url(api_url, timeout=4)
+        data = json.loads(raw)
+    except Exception:
+        return []
+
+    if not isinstance(data, dict) or not isinstance(data.get("events"), list):
+        return []
+
+    for item in data["events"]:
+        if not isinstance(item, dict):
+            continue
+        titulo = limpiar_html(str(item.get("title", "")))
+        desc = limpiar_html(str(item.get("description", "") or item.get("excerpt", "")))
+        inicio = str(item.get("start_date", "") or item.get("utc_start_date", ""))
+        fecha_iso, hora = extraer_fecha_iso(inicio)
+        if not titulo or not fecha_iso or not es_plan_cultural(titulo, desc):
+            continue
+        clave = (titulo.lower(), fecha_iso)
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        coste = str(item.get("cost", ""))
+        eventos.append({
+            "comarca": comarca,
+            "municipio": municipio,
+            "title": titulo[:120],
+            "date": fecha_iso,
+            "time": hora,
+            "age": "Todos los públicos",
+            "category": clasificar_categoria(f"{titulo} {desc}"),
+            "price": extraer_precio(f"{coste} {desc}"),
+            "desc": (desc[:220] or f"Actividad oficial en {municipio}."),
+        })
+    return eventos
+
+
+def _texto_hijo_xml(elem: ET.Element, nombres: tuple[str, ...]) -> str:
+    for hijo in elem:
+        tag_local = hijo.tag.split("}")[-1].lower()
+        if tag_local in nombres:
+            contenido = "".join(hijo.itertext()).strip()
+            if contenido:
+                return contenido
+    return ""
+
+
 def extraer_eventos_rss(base_url: str, html: str, comarca: str, municipio: str) -> list[dict]:
     eventos = []
     feed_urls = re.findall(
@@ -222,24 +344,34 @@ def extraer_eventos_rss(base_url: str, html: str, comarca: str, municipio: str) 
         re.IGNORECASE,
     )
     if not feed_urls:
-        feed_urls = [urllib.parse.urljoin(base_url, "/feed/")]
+        feed_urls = ["/eventos/feed/", "/feed/"]
 
+    vistos = set()
     for f_url in feed_urls[:2]:
         full_url = urllib.parse.urljoin(base_url, f_url)
         try:
-            xml_txt = descargar_url(full_url, timeout=6)
+            xml_txt = descargar_url(full_url, timeout=4)
             root = ET.fromstring(xml_txt)
         except Exception:
             continue
 
-        for item in root.findall(".//item")[:20]:
-            titulo = limpiar_html(item.findtext("title") or "")
-            desc = limpiar_html(item.findtext("description") or "")
+        entradas = [
+            el for el in root.iter()
+            if el.tag.split("}")[-1].lower() in ("item", "entry")
+        ]
+
+        for item in entradas:
+            titulo = limpiar_html(_texto_hijo_xml(item, ("title",)))
+            desc = limpiar_html(_texto_hijo_xml(item, ("description", "summary", "content")))
             if not titulo or not es_plan_cultural(titulo, desc):
                 continue
             fecha_iso, hora = extraer_fecha_iso(f"{titulo} {desc}")
             if not fecha_iso:
                 continue
+            clave = (titulo.lower(), fecha_iso)
+            if clave in vistos:
+                continue
+            vistos.add(clave)
             eventos.append({
                 "comarca": comarca,
                 "municipio": municipio,
@@ -251,24 +383,83 @@ def extraer_eventos_rss(base_url: str, html: str, comarca: str, municipio: str) 
                 "price": extraer_precio(f"{titulo} {desc}"),
                 "desc": (desc[:220] or f"Actividad publicada por {municipio}."),
             })
-        if eventos:
-            break
     return eventos
 
 
+class _ExtractorTarjetasHTML(HTMLParser):
+    """Extrae bloques estructurales (article, li y contenedores de eventos) respetando el anidamiento."""
+
+    TAGS_ENCABEZADO = {"h1", "h2", "h3", "h4"}
+    TAGS_TITULO = {"h1", "h2", "h3", "h4", "a"}
+    CLAVES_CONTENEDOR = ("event", "evento", "agenda", "card", "item", "post", "noticia", "actividad")
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.pila: list[dict] = []
+        self.bloques: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        attrs_dict = {k.lower(): (v or "") for k, v in attrs}
+        clase_id = f"{attrs_dict.get('class', '')} {attrs_dict.get('id', '')}".lower()
+
+        es_candidato = tag in ("article", "li") or (
+            tag in ("div", "section") and any(c in clase_id for c in self.CLAVES_CONTENEDOR)
+        )
+        if es_candidato:
+            self.pila.append({
+                "tag": tag,
+                "textos": [],
+                "encabezados": [],
+                "enlaces": [],
+                "en_titulo": 0,
+                "titulo_actual": [],
+            })
+
+        if tag in self.TAGS_TITULO:
+            for nodo in self.pila:
+                nodo["en_titulo"] += 1
+
+    def handle_data(self, data: str) -> None:
+        for nodo in self.pila:
+            nodo["textos"].append(data)
+            if nodo["en_titulo"] > 0:
+                nodo["titulo_actual"].append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in self.TAGS_TITULO:
+            for nodo in self.pila:
+                if nodo["en_titulo"] > 0:
+                    nodo["en_titulo"] -= 1
+                    if nodo["en_titulo"] == 0 and nodo["titulo_actual"]:
+                        cand = re.sub(r"\s+", " ", "".join(nodo["titulo_actual"])).strip()
+                        if len(cand) >= 8:
+                            if tag in self.TAGS_ENCABEZADO:
+                                nodo["encabezados"].append(cand)
+                            else:
+                                nodo["enlaces"].append(cand)
+                        nodo["titulo_actual"] = []
+
+        if self.pila and self.pila[-1]["tag"] == tag:
+            nodo = self.pila.pop()
+            texto_completo = re.sub(r"\s+", " ", "".join(nodo["textos"])).strip()
+            titulos = nodo["encabezados"] or nodo["enlaces"]
+            if 20 <= len(texto_completo) <= 1800 and titulos:
+                self.bloques.append((titulos[0], texto_completo))
+
+
 def extraer_eventos_html(html: str, comarca: str, municipio: str) -> list[dict]:
+    parser = _ExtractorTarjetasHTML()
+    try:
+        parser.feed(html)
+    except Exception:
+        return []
+
     eventos = []
-    bloques = re.findall(r"<(?:article|li|div)[^>]*>(.*?)</(?:article|li|div)>", html, re.DOTALL | re.IGNORECASE)
     vistos = set()
 
-    for bloque in bloques:
-        if len(bloque) > 2500:
-            continue
-        titulo_m = re.search(r"<(?:h[1-4]|a)[^>]*>(.*?)</(?:h[1-4]|a)>", bloque, re.DOTALL | re.IGNORECASE)
-        if not titulo_m:
-            continue
-        titulo = limpiar_html(titulo_m.group(1))
-        texto_bloque = limpiar_html(bloque)
+    for titulo, texto_bloque in parser.bloques:
         if not es_plan_cultural(titulo, texto_bloque):
             continue
         fecha_iso, hora = extraer_fecha_iso(texto_bloque)
@@ -289,57 +480,144 @@ def extraer_eventos_html(html: str, comarca: str, municipio: str) -> list[dict]:
             "price": extraer_precio(texto_bloque),
             "desc": texto_bloque[:220],
         })
-    return eventos[:15]
+    return eventos
 
 
-def buscar_subpagina_agenda(base_url: str, html: str) -> str | None:
+def _dominio_raiz(netloc: str) -> str:
+    partes = netloc.lower().split(":")[0].split(".")
+    return ".".join(partes[-2:]) if len(partes) >= 2 else netloc.lower()
+
+
+def buscar_subpaginas_agenda(base_url: str, html: str) -> list[str]:
+    hoy, _, fecha_max = obtener_ventana_ejecucion()
     enlaces = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', html, re.DOTALL | re.IGNORECASE)
+    base_parsed = urllib.parse.urlparse(base_url)
+    raiz_base = _dominio_raiz(base_parsed.netloc)
+    candidatos: list[tuple[int, str]] = []
+    vistos = {base_url.rstrip("/")}
+
     for href, texto in enlaces:
-        combinado = f"{href} {limpiar_html(texto)}".lower()
-        if any(k in combinado for k in ("agenda", "eventos", "cultura", "programacion", "navidad")):
-            destino = urllib.parse.urljoin(base_url, href)
-            if urllib.parse.urlparse(destino).netloc == urllib.parse.urlparse(base_url).netloc and destino != base_url:
-                return destino
-    return None
+        href_limpio = href.strip()
+        if not href_limpio or href_limpio.startswith(("#", "mailto:", "tel:", "javascript:")):
+            continue
+        if re.search(r"\.(?:pdf|jpg|jpeg|png|gif|zip|doc|docx)$", href_limpio, re.IGNORECASE):
+            continue
+
+        destino = urllib.parse.urljoin(base_url, href_limpio).split("#")[0]
+        dest_parsed = urllib.parse.urlparse(destino)
+        if _dominio_raiz(dest_parsed.netloc) != raiz_base:
+            continue
+        clave_url = destino.rstrip("/")
+        if clave_url in vistos:
+            continue
+
+        combinado = f"{dest_parsed.netloc} {dest_parsed.path} {limpiar_html(texto)}".lower()
+        prioridad = None
+        if any(k in combinado for k in ("agenda", "eventos")):
+            prioridad = 1
+        elif any(k in combinado for k in ("programacion", "actividades", "navidad")):
+            prioridad = 2
+        elif "cultura" in combinado:
+            prioridad = 3
+
+        if prioridad is not None:
+            vistos.add(clave_url)
+            candidatos.append((prioridad, destino))
+            if prioridad == 1 and (fecha_max.year, fecha_max.month) != (hoy.year, hoy.month):
+                ruta_mes_sig = f"{destino.rstrip('/')}/{fecha_max.year:04d}-{fecha_max.month:02d}/"
+                if ruta_mes_sig.rstrip("/") not in vistos:
+                    vistos.add(ruta_mes_sig.rstrip("/"))
+                    candidatos.append((1, ruta_mes_sig))
+
+    candidatos.sort(key=lambda item: item[0])
+    return [url for _, url in candidatos[:3]]
+
+
+def urls_directas_dinamicas(municipio: str) -> list[str]:
+    """Genera las URLs directas del municipio adaptadas a los meses cubiertos en los próximos 30 días."""
+    hoy, _, fecha_max = obtener_ventana_ejecucion()
+    urls = list(AGENDAS_DIRECTAS.get(municipio, []))
+    if municipio == "Málaga Capital":
+        for anio, mes in meses_en_ventana(hoy, fecha_max):
+            urls.append(
+                f"https://cultura.malaga.eu/es/agenda/detalle-de-agenda/index.html?calYear={anio}&calMonth={mes - 1}"
+            )
+    return urls
+
+
+def _rastrear_un_municipio(comarca: str, municipio: str, url: str) -> tuple[str, list[dict]]:
+    evs_municipio = []
+    urls_visitadas = set()
+
+    # 1. Agendas culturales directas adaptadas a la ventana móvil de 30 días
+    for url_directa in urls_directas_dinamicas(municipio):
+        if url_directa.rstrip("/") in urls_visitadas:
+            continue
+        try:
+            html_dir = descargar_url(url_directa, timeout=5)
+            urls_visitadas.add(url_directa.rstrip("/"))
+            evs_municipio.extend(extraer_eventos_jsonld(html_dir, comarca, municipio))
+            evs_municipio.extend(extraer_eventos_html(html_dir, comarca, municipio))
+        except Exception:
+            continue
+
+    # 2. Portada oficial, API WordPress (si aplica), RSS y subpáginas de agenda
+    try:
+        html = descargar_url(url, timeout=5)
+        urls_visitadas.add(url.rstrip("/"))
+
+        if "wp-content" in html or "tribe-events" in html:
+            evs_municipio.extend(extraer_eventos_wp_api(url, comarca, municipio))
+
+        evs_municipio.extend(extraer_eventos_jsonld(html, comarca, municipio))
+        evs_municipio.extend(extraer_eventos_rss(url, html, comarca, municipio))
+        evs_municipio.extend(extraer_eventos_html(html, comarca, municipio))
+
+        for url_agenda in buscar_subpaginas_agenda(url, html):
+            if url_agenda.rstrip("/") in urls_visitadas:
+                continue
+            urls_visitadas.add(url_agenda.rstrip("/"))
+            try:
+                html_agenda = descargar_url(url_agenda, timeout=4)
+                evs_municipio.extend(extraer_eventos_jsonld(html_agenda, comarca, municipio))
+                evs_municipio.extend(extraer_eventos_html(html_agenda, comarca, municipio))
+            except Exception:
+                continue
+    except Exception:
+        if not evs_municipio:
+            return f"   ⚠️  Sin respuesta: {municipio} ({url})", []
+
+    unicos = []
+    vistos = set()
+    for ev in evs_municipio:
+        clave = (ev["title"].lower(), ev["date"])
+        if clave not in vistos:
+            vistos.add(clave)
+            unicos.append(ev)
+
+    if unicos:
+        return f"   ✅ {municipio}: {len(unicos)} evento(s) detectado(s)", unicos
+    return f"   ➖ {municipio}: sin eventos detectables en ventana", []
 
 
 def rastrear_fuentes_oficiales(datos_por_comarca: dict) -> list[dict]:
     encontrados = []
+    tareas = []
     print("🌐 Consultando fuentes oficiales de los municipios...")
+
     for comarca, (_, _, data) in datos_por_comarca.items():
         for municipio, info in data.items():
             url = (info.get("oficial") or {}).get("url")
-            if not url:
-                continue
-            try:
-                html = descargar_url(url)
-            except Exception:
-                print(f"   ⚠️  Sin respuesta: {municipio} ({url})")
-                continue
+            if url:
+                tareas.append((comarca, municipio, url))
 
-            evs = extraer_eventos_jsonld(html, comarca, municipio)
-            if not evs:
-                evs = extraer_eventos_rss(url, html, comarca, municipio)
-            if not evs:
-                url_agenda = buscar_subpagina_agenda(url, html)
-                if url_agenda:
-                    try:
-                        html_agenda = descargar_url(url_agenda, timeout=6)
-                        evs = (
-                            extraer_eventos_jsonld(html_agenda, comarca, municipio)
-                            or extraer_eventos_rss(url_agenda, html_agenda, comarca, municipio)
-                            or extraer_eventos_html(html_agenda, comarca, municipio)
-                        )
-                    except Exception:
-                        pass
-            if not evs:
-                evs = extraer_eventos_html(html, comarca, municipio)
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        futuros = [pool.submit(_rastrear_un_municipio, c, m, u) for c, m, u in tareas]
+        for futuro in as_completed(futuros):
+            mensaje, evs = futuro.result()
+            print(mensaje)
+            encontrados.extend(evs)
 
-            if evs:
-                print(f"   ✅ {municipio}: {len(evs)} evento(s) detectado(s)")
-                encontrados.extend(evs)
-            else:
-                print(f"   ➖ {municipio}: sin eventos detectables en ventana")
     return encontrados
 
 
@@ -349,7 +627,17 @@ def leer_js_data(ruta: Path) -> dict:
     if not match:
         raise ValueError(f"No se pudo interpretar la estructura de {ruta}")
     objeto_str = match.group(1)
-    objeto_json = re.sub(r'([{,]\s*)([a-zA-Z0-9_]+)\s*:', r'\1"\2":', objeto_str)
+
+    def citar_claves(m: re.Match) -> str:
+        if m.group(1) is not None:
+            return m.group(1)
+        return f'{m.group(2)}"{m.group(3)}":'
+
+    objeto_json = re.sub(
+        r'("(?:\\.|[^"\\])*")|([{,]\s*)([a-zA-Z0-9_]+)\s*:',
+        citar_claves,
+        objeto_str,
+    )
     objeto_json = re.sub(r",\s*([}\]])", r"\1", objeto_json)
     return json.loads(objeto_json)
 
@@ -399,11 +687,21 @@ def crear_plantilla_csv() -> None:
         writer.writerow(cabeceras)
 
 
+def _parsear_precio_csv(valor: str | None) -> float:
+    limpio = (valor or "").strip().replace(",", ".")
+    if not limpio:
+        return 0.0
+    try:
+        return max(0.0, float(limpio))
+    except ValueError:
+        return 0.0
+
+
 def main():
     usar_web = "--web" in sys.argv
-    hoy = date.today()
-    fecha_min = (hoy - timedelta(days=DIAS_PASADOS_CONSERVAR)).isoformat()
-    fecha_max = (hoy + timedelta(days=DIAS_FUTURO_VENTANA)).isoformat()
+    _, fecha_min_dt, fecha_max_dt = obtener_ventana_ejecucion()
+    fecha_min = fecha_min_dt.isoformat()
+    fecha_max = fecha_max_dt.isoformat()
 
     if not ARCHIVO_CSV.exists():
         crear_plantilla_csv()
@@ -421,8 +719,22 @@ def main():
     with ARCHIVO_CSV.open("r", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f, delimiter=";")
         for fila in reader:
-            if fila.get("title") and fila.get("date"):
-                nuevos_eventos.append(fila)
+            titulo = (fila.get("title") or "").strip()
+            fecha = (fila.get("date") or "").strip()
+            comarca_fila = (fila.get("comarca") or "").strip()
+            municipio_fila = (fila.get("municipio") or "").strip()
+            if titulo and fecha and comarca_fila and municipio_fila:
+                nuevos_eventos.append({
+                    "comarca": comarca_fila,
+                    "municipio": municipio_fila,
+                    "title": titulo,
+                    "date": fecha,
+                    "time": (fila.get("time") or "19:00").strip() or "19:00",
+                    "age": (fila.get("age") or "Todos los públicos").strip() or "Todos los públicos",
+                    "category": (fila.get("category") or "Talleres y Cultura").strip() or "Talleres y Cultura",
+                    "price": _parsear_precio_csv(fila.get("price")),
+                    "desc": (fila.get("desc") or "").strip(),
+                })
 
     añadidos = 0
     eliminados_antiguos = 0
