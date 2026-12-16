@@ -14,7 +14,7 @@ from pathlib import Path
 
 # Configuración de ventana temporal móvil (relativa a la fecha de ejecución)
 DIAS_PASADOS_CONSERVAR = 7
-DIAS_FUTURO_VENTANA = 30
+DIAS_FUTURO_VENTANA = 45
 ARCHIVO_CSV = Path("eventos_nuevos.csv")
 
 COMARCAS_ARCHIVOS = {
