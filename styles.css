@@ -417,6 +417,117 @@ textarea:focus {
   accent-color: var(--primary);
 }
 
+/* Mapa interactivo */
+.map-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+}
+
+.map-header,
+.map-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.map-header {
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.map-header h2 {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.map-header p,
+.map-status {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.map-count {
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.events-map {
+  height: 440px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #e8eff4;
+  z-index: 0;
+}
+
+.map-status {
+  margin-top: 0.55rem;
+}
+
+.event-map-marker {
+  background: transparent;
+  border: 0;
+}
+
+.event-map-marker span {
+  display: flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 3px 12px rgba(8, 35, 64, 0.35);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.map-popup {
+  min-width: 190px;
+  color: var(--text);
+}
+
+.map-popup-title {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.map-popup-count {
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin: 0.15rem 0 0.45rem;
+}
+
+.map-popup-event,
+.map-popup-note {
+  border-top: 1px solid var(--border);
+  font-size: 0.78rem;
+  padding: 0.35rem 0;
+}
+
+.map-popup-note {
+  color: var(--muted);
+}
+
+.map-popup-button {
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.78rem;
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.65rem;
+  width: 100%;
+}
+
 /* Fuentes oficiales */
 .sources-bar {
   background: var(--surface);
@@ -868,12 +979,26 @@ textarea:focus {
   .form-grid {
     grid-template-columns: 1fr;
   }
+
+  .map-section {
+    padding: 0.9rem;
+  }
+
+  .map-header-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .events-map {
+    height: 350px;
+  }
 }
 
 @media print {
   header,
   .comarcas-nav,
   .top-controls,
+  .map-section,
   .cards-section,
   .site-footer,
   .no-print {
