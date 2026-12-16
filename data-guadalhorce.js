@@ -3,6 +3,8 @@ const DATA_GUADALHORCE = {
     comarca: "Valle del Guadalhorce",
     oficial: { label: "Ayto. de Alhaurín de la Torre", url: "https://www.alhaurindelatorre.es/" },
     eventos: [
+      { title: "CONVOCATORIA DE PLENO PARA EL DÍA 11/12/2026", date: "2026-12-11", time: "19:00", age: "Todos los públicos", category: "Talleres y Cultura", price: 0, desc: "convocatoria-pleno-11-12-26 La entrada CONVOCATORIA DE PLENO PARA EL DÍA 11/12/2026 se publicó primero en Ayuntamiento de Alhaurín de la Torre ." },
+      { title: "Convocatoria de la Junta de Gobierno Local de 15/12/2026", date: "2026-12-15", time: "19:00", age: "Todos los públicos", category: "Talleres y Cultura", price: 0, desc: "Convocatoria de la Junta de Gobierno Local de 15/12/2026 La entrada Convocatoria de la Junta de Gobierno Local de 15/12/2026 se publicó primero en Ayuntamiento de Alhaurín de la Torre ." },
       { title: "Escuela Urbana de Navidad 'Alhaurín Concilia'", date: "2026-12-23", time: "09:00", age: "Infantil y Familiar", category: "Talleres y Cultura", price: 0, desc: "Centro Cultural Vicente Aleixandre (Ayuntamiento de Alhaurín de la Torre). Talleres de lectura creativa, música y manualidades." },
       { title: "Mercadillo de Artesanía y Productos de Invierno", date: "2027-01-02", time: "11:00", age: "Todos los públicos", category: "Fiestas y Tradiciones", price: 0, desc: "Parque Municipal Mirador de Bellavista (Ayuntamiento de Alhaurín de la Torre). Feria artesanal previa a Reyes." }
     ]

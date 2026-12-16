@@ -19,7 +19,7 @@
       <div class="header-actions">
         <button type="button" id="btnTextSize" class="btn-light" aria-pressed="false" onclick="toggleTextSize()">Aa Letra Grande</button>
         <button type="button" id="readPageBtn" class="btn-light" aria-pressed="false" aria-label="Leer en voz alta los eventos visibles" onclick="toggleVoiceReading()">🔊 Escuchar cartelera</button>
-        <button type="button" class="btn-accent" onclick="openModal()">+ Publicar evento</button>
+        <button type="button" class="btn-accent" onclick="openModal()">+ Añadir plan personal</button>
       </div>
     </div>
   </header>
@@ -157,21 +157,24 @@
     </div>
   </footer>
 
-  <!-- Modal Nuevo Evento -->
-  <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <!-- Modal Plan Personal -->
+  <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalNote">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="modalTitle">Publicar nuevo plan cultural</h2>
+        <h2 id="modalTitle">Añadir actividad a Mi Planazo</h2>
         <button type="button" onclick="closeModal()" class="btn-close" aria-label="Cerrar ventana">✕</button>
       </div>
+      <p id="modalNote" style="font-size:0.86rem; color:var(--muted); margin-bottom:1rem;">
+        Este plan se guarda de forma privada en este navegador dentro de tu agenda personal.
+      </p>
       <form id="eventForm" class="form-grid" onsubmit="addEvent(event)">
         <div class="form-full">
           <label for="newTitle">Título de la actividad *</label>
-          <input type="text" id="newTitle" required placeholder="Ej. Noche de Verdiales en la plaza">
+          <input type="text" id="newTitle" required placeholder="Ej. Visita a la Alcazaba o comida en El Palo">
         </div>
         <div>
           <label for="newTown">Pueblo / Municipio *</label>
-          <input type="text" id="newTown" required placeholder="Ej. Comares">
+          <input type="text" id="newTown" required placeholder="Ej. Málaga Capital">
         </div>
         <div>
           <label for="newComarca">Comarca *</label>
@@ -212,16 +215,18 @@
           </select>
         </div>
         <div class="form-full">
-          <label for="newPrice">Precio (€) — pon 0 si es gratuito *</label>
+          <label for="newPrice">Precio (€)
+			
+ — pon 0 si es gratuito *</label>
           <input type="number" id="newPrice" min="0" step="0.5" value="0" required>
         </div>
         <div class="form-full">
           <label for="newDesc">Lugar y breve descripción *</label>
-          <textarea id="newDesc" rows="2" required placeholder="Ej. Plaza del Balcón de la Axarquía. Entrada libre hasta completar aforo."></textarea>
+          <textarea id="newDesc" rows="2" required placeholder="Ej. Punto de encuentro, dirección o notas para tu agenda."></textarea>
         </div>
         <div class="form-full modal-footer">
           <button type="button" onclick="closeModal()" class="btn-secondary">Cancelar</button>
-          <button type="submit" class="btn-accent">Guardar y publicar</button>
+          <button type="submit" class="btn-accent">Guardar en Mi Planazo</button>
         </div>
       </form>
     </div>

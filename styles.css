@@ -543,6 +543,12 @@ textarea:focus {
   color: #92400e;
 }
 
+.badge-custom {
+  background: var(--accent-soft);
+  color: var(--primary-deep);
+  border: 1px solid var(--accent);
+}
+
 .event-title {
   font-size: 1.08rem;
   font-weight: 700;
@@ -891,3 +897,16 @@ textarea:focus {
   }
 }
 
+.btn-delete-card {
+  flex: 0 0 auto;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #fecaca;
+  padding: 0.62rem 0.78rem;
+  font-size: 0.84rem;
+}
+
+.btn-delete-card:hover {
+  background: #fecaca;
+  border-color: var(--danger);
+}

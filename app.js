@@ -1,8 +1,10 @@
-let events = JSON.parse(localStorage.getItem("planazo_events_v6")) || DEFAULT_EVENTS;
+const customEvents = JSON.parse(localStorage.getItem("planazo_custom_v1")) || [];
+let events = [...customEvents, ...DEFAULT_EVENTS];
 let savedIds = JSON.parse(localStorage.getItem("planazo_saved_v6")) || [1, 35, 92];
 
-let currentYear = 2026;
-let currentMonth = 11; // 0 = Enero, 11 = Diciembre
+const nowInit = new Date();
+let currentYear = nowInit.getFullYear();
+let currentMonth = nowInit.getMonth(); // 0 = Enero, 11 = Diciembre
 let selectedDate = null;
 let currentFilteredEvents = [];
 let isReading = false;
@@ -23,7 +25,8 @@ const COMARCAS_LIST = [
 ];
 
 function saveStorage() {
-  localStorage.setItem("planazo_events_v6", JSON.stringify(events));
+  const onlyCustom = events.filter(ev => ev.isCustom);
+  localStorage.setItem("planazo_custom_v1", JSON.stringify(onlyCustom));
   localStorage.setItem("planazo_saved_v6", JSON.stringify(savedIds));
 }
 
@@ -37,6 +40,15 @@ function showToast(msg) {
 function formatDateES(isoDate) {
   const [y, m, d] = isoDate.split("-");
   return `${d}/${m}/${y}`;
+}
+
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function toggleTextSize() {
@@ -68,7 +80,7 @@ function speakText(text) {
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "es-ES";
-  utterance.rate = 0.95; // Ritmo pausado para mayor claridad
+  utterance.rate = 0.95;
   utterance.onend = resetVoiceButton;
   utterance.onerror = resetVoiceButton;
   window.speechSynthesis.speak(utterance);
@@ -169,7 +181,7 @@ function populateTownSelect() {
   const towns = [...new Set(relevantEvents.map(ev => ev.town))].sort((a, b) => a.localeCompare(b, "es"));
 
   townSelect.innerHTML = `<option value="Todos">Todos los municipios (${towns.length})</option>` +
-    towns.map(t => `<option value="${t}">${t}</option>`).join("");
+    towns.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join("");
 
   if (towns.includes(previousTown)) {
     townSelect.value = previousTown;
@@ -307,23 +319,27 @@ function renderEvents() {
   grid.innerHTML = filtered.map(ev => {
     const isSaved = savedIds.includes(ev.id);
     const sourceInfo = TOWN_SOURCES[ev.town];
+    const safeTitle = escapeHTML(ev.title);
+    const safeTown = escapeHTML(ev.town);
+    const safeDesc = escapeHTML(ev.desc);
 
     return `
       <article class="event-card">
         <div>
           <div class="badges">
-            <span class="badge badge-cat">${ev.category}</span>
-            <span class="badge badge-age">${ev.age}</span>
+            ${ev.isCustom ? '<span class="badge badge-custom">⭐ Mi plan personal</span>' : ''}
+            <span class="badge badge-cat">${escapeHTML(ev.category)}</span>
+            <span class="badge badge-age">${escapeHTML(ev.age)}</span>
             <span class="badge ${ev.price === 0 ? 'badge-free' : 'badge-paid'}">
               ${ev.price === 0 ? 'Gratis' : ev.price.toFixed(2).replace('.', ',') + ' €'}
             </span>
           </div>
-          <h3 class="event-title">${ev.title}</h3>
+          <h3 class="event-title">${safeTitle}</h3>
           <div class="event-meta">
-            <span>📍 <strong>${ev.town}</strong> (${ev.comarca})</span>
-            <span>📅 ${formatDateES(ev.date)} · 🕒 ${ev.time} h</span>
+            <span>📍 <strong>${safeTown}</strong> (${escapeHTML(ev.comarca)})</span>
+            <span>📅 ${formatDateES(ev.date)} · 🕒 ${escapeHTML(ev.time)} h</span>
           </div>
-          <p class="event-desc">${ev.desc}</p>
+          <p class="event-desc">${safeDesc}</p>
           ${sourceInfo ? `
             <a href="${sourceInfo.url}" target="_blank" rel="noopener noreferrer" class="card-source-link">
               🔗 Web oficial: ${sourceInfo.label} ↗
@@ -331,10 +347,15 @@ function renderEvents() {
           ` : ''}
         </div>
         <div class="card-footer">
-          <button type="button" class="btn-voice-card" aria-label="Escuchar detalles de ${ev.title}" title="Escuchar actividad" onclick="readSingleEvent(${ev.id})">
+          <button type="button" class="btn-voice-card" aria-label="Escuchar detalles de ${safeTitle}" title="Escuchar actividad" onclick="readSingleEvent(${ev.id})">
             🔊
           </button>
-          <button type="button" class="btn-save ${isSaved ? 'saved' : ''}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Quitar' : 'Añadir'} ${ev.title} de Mi Planazo" onclick="toggleSave(${ev.id})">
+          ${ev.isCustom ? `
+            <button type="button" class="btn-delete-card" aria-label="Eliminar plan personal ${safeTitle}" title="Eliminar plan personal" onclick="deleteCustomEvent(${ev.id})">
+              🗑️ Eliminar
+            </button>
+          ` : ''}
+          <button type="button" class="btn-save ${isSaved ? 'saved' : ''}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Quitar' : 'Añadir'} ${safeTitle} de Mi Planazo" onclick="toggleSave(${ev.id})">
             ${isSaved ? '✓ En Mi Planazo' : '+ Añadir a Mi Planazo'}
           </button>
         </div>
@@ -356,6 +377,18 @@ function toggleSave(id) {
   renderPlan();
 }
 
+function deleteCustomEvent(id) {
+  events = events.filter(ev => ev.id !== id);
+  savedIds = savedIds.filter(savedId => savedId !== id);
+  saveStorage();
+  populateTownSelect();
+  renderComarcasBar();
+  renderCalendar();
+  renderEvents();
+  renderPlan();
+  showToast("Plan personal eliminado");
+}
+
 function renderPlan() {
   const savedEvents = events
     .filter(ev => savedIds.includes(ev.id))
@@ -373,17 +406,21 @@ function renderPlan() {
     return;
   }
 
-  list.innerHTML = savedEvents.map(ev => `
-    <li class="plan-item">
-      <div>
-        <strong>${ev.title}</strong>
-        <div style="color:var(--muted); font-size:0.82rem;">
-          ${formatDateES(ev.date)} (${ev.time}) · ${ev.town} · <strong>${ev.price === 0 ? 'Gratis' : ev.price + ' €'}</strong>
+  list.innerHTML = savedEvents.map(ev => {
+    const safeTitle = escapeHTML(ev.title);
+    const removeAction = ev.isCustom ? `deleteCustomEvent(${ev.id})` : `toggleSave(${ev.id})`;
+    return `
+      <li class="plan-item">
+        <div>
+          <strong>${safeTitle}</strong>
+          <div style="color:var(--muted); font-size:0.82rem;">
+            ${formatDateES(ev.date)} (${escapeHTML(ev.time)}) · ${escapeHTML(ev.town)} · <strong>${ev.price === 0 ? 'Gratis' : ev.price + ' €'}</strong>
+          </div>
         </div>
-      </div>
-      <button type="button" class="btn-remove no-print" title="Quitar" aria-label="Quitar ${ev.title} de Mi Planazo" onclick="toggleSave(${ev.id})">✕</button>
-    </li>
-  `).join("");
+        <button type="button" class="btn-remove no-print" title="Quitar" aria-label="Quitar ${safeTitle} de Mi Planazo" onclick="${removeAction}">✕</button>
+      </li>
+    `;
+  }).join("");
 }
 
 function clearPlan() {
@@ -431,6 +468,7 @@ function addEvent(e) {
   e.preventDefault();
   const newEv = {
     id: Date.now(),
+    isCustom: true,
     title: document.getElementById("newTitle").value.trim(),
     town: document.getElementById("newTown").value.trim(),
     comarca: document.getElementById("newComarca").value,
@@ -443,6 +481,9 @@ function addEvent(e) {
   };
 
   events.unshift(newEv);
+  if (!savedIds.includes(newEv.id)) {
+    savedIds.push(newEv.id);
+  }
   saveStorage();
   document.getElementById("eventForm").reset();
   closeModal();
@@ -456,7 +497,8 @@ function addEvent(e) {
   renderComarcasBar();
   renderCalendar();
   renderEvents();
-  showToast(`¡Evento publicado en ${newEv.town}!`);
+  renderPlan();
+  showToast(`¡"${newEv.title}" añadido a Mi Planazo!`);
 }
 
 function getTodayISO() {
